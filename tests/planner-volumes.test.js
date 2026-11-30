@@ -34,7 +34,7 @@ describe('the volume under way', () => {
         const gm = inVolume();
         setDayPlan(gm, { moments: [{ text: 'An envoy arrives' }, { text: 'A storm' }, { text: 'A duel' }] }, { day: 2, turn: 4 });
         applyBeats(gm, [{ id: 'm1', status: 'done', note: 'the envoy bowed' }, { id: 'm2', status: 'skipped' }]);
-        applyCheck(gm, { done: [{ id: 'm3', how: 'Remus won' }] });
+        applyCheck(gm, { done: [{ id: 'm1', how: 'the envoy bowed' }, { id: 'm3', how: 'Remus won' }] });
         finishBeat(gm, 'b1');
         setOutline(gm, { acts: [{ title: 'The call', beats: [{ id: 'b1', text: 'x', status: 'done' }] }, { title: 'Homecoming', beats: [{ id: 'b2', text: 'A reckoning with Elyon', status: 'done' }, { id: 'b3', text: 'Redhaven rebuilds' }] }] });
         expect(gm.volume.chronicle.map((c) => c.text)).toEqual([

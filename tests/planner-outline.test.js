@@ -215,7 +215,7 @@ describe('the story in the plans', () => {
     // heist was never planned. Its moment ids came back as "[m2]" too.
     it('the beat is asked with no answer to copy, and "yes" or "[m2]" are read', () => {
         const check = buildCheckPrompt({ moments: [], beat: 'Adam assigns Cyril and Inji' }).prompt;
-        expect(check).toContain('{"beat_done":"<yes or no>",');
+        expect(check).toContain('"beat_done":"<yes or no>",');
         expect(check).not.toMatch(/"beat_done":\s*false/);
         expect(readCheck({ beat_done: 'yes' }).beatDone).toBe(true);
         expect(readCheck({ beat_done: 'Yes - Adam assigned them.' }).beatDone).toBe(true);

@@ -38,6 +38,8 @@ describe('a moment with someone who never came is not done', () => {
     it('from the director\'s BEAT lines', () => {
         const g = gm();
         applyBeats(g, [{ id: 'm1', status: 'done', note: 'Infiltration plan agreed upon' }, { id: 'm2', status: 'done', note: '' }], { seen: ['Zane will give support. Zara hands over the pistols.'], player: 'Cyril', absent });
+        expect(g.day.moments.map((m) => m.status)).toEqual(['pending', 'pending']);
+        applyCheck(g, { done: [{ id: 'm1' }, { id: 'm2' }] }, { seen: ['Zane will give support. Zara hands over the pistols.'], player: 'Cyril', absent });
         expect(g.day.moments.map((m) => m.status)).toEqual(['pending', 'done']);
     });
     it('from a CHECK pass', () => {

@@ -63,7 +63,7 @@ describe('the agenda', () => {
         expect(gm.day.moments.map((m) => m.source)).toEqual(['agenda:a1', '']);
         settleAgenda(gm, 5);
         expect(gm.agenda.find((x) => x.id === 'a1').status).toBe('planned');
-        applyBeats(gm, [{ id: 'm1', status: 'done' }]);
+        applyCheck(gm, { done: [{ id: 'm1' }] });
         expect(gm.agenda.find((x) => x.id === 'a1').status).toBe('done');
         settleAgenda(gm, 6);
         expect(gm.agenda.find((x) => x.id === 'a2')).toMatchObject({ status: 'coming', day: 6, late: 1 });

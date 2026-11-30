@@ -50,12 +50,40 @@ describe('the day plan and the queue', () => {
 
     it('settles a request when its moment is done, and puts it back when it falls through', () => {
         const gm = withPlan();
-        applyBeats(gm, [{ id: 'm3', status: 'done', note: 'Vesk swaggers in' }]);
+        applyCheck(gm, { done: [{ id: 'm3', how: 'Vesk swaggers in' }] });
         expect(gm.queue[0].status).toBe('done');
         const other = withPlan();
         expect(applyBeats(other, [{ id: 'M3', status: 'skipped', note: 'they left town' }])).toBe(true);
         expect(other.queue[0]).toMatchObject({ status: 'waiting', plannedAs: [] });
         expect(other.checkWanted).toBe(true);
+    });
+
+    // The director writes its BEAT lines before the reply: Rowan was to hand
+    // out pills and alcohol, the reply had one whiskey bottle, and the moment
+    // was ticked off. "done" there is only meant; the CHECK decides.
+    it('holds a moment the director calls done as meant until a CHECK reads the chat', () => {
+        const gm = withPlan();
+        applyBeats(gm, [{ id: 'm3', status: 'done', note: 'Vesk swaggers in' }]);
+        expect(gm.day.moments[2]).toMatchObject({ status: 'pending', meant: 'Vesk swaggers in' });
+        expect(gm.queue[0].status).toBe('planned');
+        applyBeats(gm, [{ id: 'm1', status: 'done' }]);
+        expect(gm.day.moments[0]).toMatchObject({ status: 'pending', meant: 'played out' });
+        expect(planSection(gm, {})).toMatch(/\[m1\][^\n]*an earlier reply was meant to play this out/);
+        expect(buildCheckPrompt({ moments: gm.day.moments }).prompt).toMatch(/\[m3\][^\n]*a reply was meant to play it out: "Vesk swaggers in"/);
+        const kept = normalizeGm(JSON.parse(JSON.stringify(gm)));
+        expect(kept.day.moments[2].meant).toBe('Vesk swaggers in');
+        // The check did not see it: plainly still to come.
+        applyCheck(kept, { done: [] });
+        expect(kept.day.moments[2]).toMatchObject({ status: 'pending', meant: '' });
+        applyCheck(gm, { done: [{ id: 'm3', how: 'Vesk swaggers in' }] });
+        expect(gm.day.moments[2]).toMatchObject({ status: 'done', meant: '' });
+    });
+
+    it('calls a beat done only with something in the chat to show for it', () => {
+        expect(buildCheckPrompt({ moments: [], beat: 'Rowan hands out pills and alcohol' }).prompt).toContain('"beat_shown":');
+        expect(readCheck({ beat_shown: 'Rowan passes pills around', beat_done: 'yes' }).beatDone).toBe(true);
+        expect(readCheck({ beat_shown: 'nothing', beat_done: 'yes' }).beatDone).toBe(false);
+        expect(readCheck({ beat_shown: '', beat_done: 'yes' }).beatDone).toBe(false);
     });
 
     it('applies a CHECK: done, dropped and new moments, new ones planned for requests', () => {

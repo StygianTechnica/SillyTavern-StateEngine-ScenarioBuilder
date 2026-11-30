@@ -213,18 +213,19 @@ export function buildCheckPrompt(input) {
         rules(userName),
     ].join(' ');
     const parts = ['THE LATEST CHAT', recentText(input.messages, userName), '', `TODAY'S PLAN${clean(input.dayPart) ? ` (it is now ${clean(input.dayPart)})` : ''}`];
-    for (const m of list(input.moments)) parts.push(`- [${m.id}] ${m.text}${m.when ? ` (${m.when})` : ''} - ${m.status}`);
+    for (const m of list(input.moments)) parts.push(`- [${m.id}] ${m.text}${m.when ? ` (${m.when})` : ''} - ${m.status}${m.status === 'pending' && clean(m.meant) ? ` (a reply was meant to play it out: "${cut(m.meant, 120)}" - check the chat, it may not have)` : ''}`);
     if (input.requests?.length) parts.push('', 'WHAT THE USER WOULD LIKE TO SEE, NOT YET PLANNED (each id is the request\'s)', requestsText(input.requests));
     if (clean(input.beat)) parts.push('', 'THE STORY\'S BEAT NOW (from the long-term outline)', `- ${clean(input.beat)}`);
     parts.push(
         '',
         'Which pending moments has the story already played out ("done"), and which can no longer happen or no longer fit where the story went ("skipped")? Leave the rest alone.',
         'Only what THE LATEST CHAT shows counts as done: someone who appears nowhere in it has done nothing yet, and a moment planned for them is still pending.',
+        'A moment is done only when the chat shows all of it happen, as it says: begun, hinted at, talked about, offered or about to happen is still pending, and so is a small part of it (one bottle is not handing out drinks and pills to everyone).',
         `Add a new moment only for a request above, or when the story has opened something the plan lacks (at most two) - something the world or someone other than ${userName} does, never what ${userName} does.`,
     );
     if (clean(input.beat)) parts.push(
         `If the talk under way in THE LATEST CHAT is where the beat above should come about, and no pending moment lands it, add one for its outcome: what the people the beat names decide or do as the talk comes to its point.`,
-        'Say whether the story has now played out the beat above: "yes" when THE LATEST CHAT has shown what it says happen (said or done, even in other words), "no" when it has not come about yet.',
+        'Say whether the story has now played out the beat above: first name what in THE LATEST CHAT shows it happen ("beat_shown", or "nothing"), then "yes" when the chat has shown what it says happen (said or done, even in other words), "no" when it has not come about yet, or only part of it, or it is only set up, talked about or about to happen.',
     );
     if (input.askTension) parts.push('Rate the story\'s tension as the latest chat leaves it, each from 0 (none) to 5 (unbearable): threat (danger to people), uncertainty (open questions, mistrust, the unknown) and emotional (what is at stake between people), with a few words on what drives it.');
     parts.push(
@@ -232,7 +233,7 @@ export function buildCheckPrompt(input) {
         // The beat asked first and with no value to copy: shown as
         // "beat_done":false, a small model answered false every time and
         // Assassins Inc's beat stayed open after Adam had done it word for word.
-        `{${clean(input.beat) ? '"beat_done":"<yes or no>",' : ''}"done":[{"id":"<moment id>","how":"<a few words>"}],"skipped":[{"id":"<moment id>","why":"<a few words>"}],`,
+        `{${clean(input.beat) ? '"beat_shown":"<what in the latest chat shows the beat happen, or nothing>","beat_done":"<yes or no>",' : ''}"done":[{"id":"<moment id>","how":"<a few words>"}],"skipped":[{"id":"<moment id>","why":"<a few words>"}],`,
         ` "add":[{"text":"<what happens around ${userName}>","when":"<time of day or any time>","trigger":"<condition or empty>","ties":["<names>"],"droppable":true}],`,
         ` "requests":[{"request":"<request id>","moments":[<number of each added moment that answers it, from 1>]}]${input.askTension ? ',\n "tension":{"threat":0,"uncertainty":0,"emotional":0,"reason":"<what drives it>"}' : ''}}`,
     );
@@ -267,7 +268,9 @@ export function readCheck(json, { playerNames = [] } = {}) {
         skipped: ids(json.skipped, 'why'),
         add,
         requests: readLinks(json.requests).map((r) => ({ ...r, moments: r.moments.map(renumber).filter(Boolean) })).filter((r) => r.moments.length),
-        beatDone: [json.beat_done, json.beatDone].some((v) => v === true || /^\s*(?:yes|y|true|done)\b/i.test(typeof v === 'string' ? v : '')),
+        // A "yes" that can name nothing in the chat showing it is a guess.
+        beatDone: [json.beat_done, json.beatDone].some((v) => v === true || /^\s*(?:yes|y|true|done)\b/i.test(typeof v === 'string' ? v : ''))
+            && !(typeof json.beat_shown === 'string' && /^\s*(?:nothing|none|n\/?a|no|-)?\s*[.!]?\s*$/i.test(json.beat_shown)),
         tension: readTension(json.tension),
     };
 }

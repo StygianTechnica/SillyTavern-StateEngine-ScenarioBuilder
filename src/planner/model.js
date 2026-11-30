@@ -8,7 +8,10 @@
 //   day: { day, madeAt, madeTurn, moments: [moment], agendas: [{ who, wants, will, hidden }],
 //          offscreen: [text] } | null          the plan for one in-game day
 //     moment = { id, text, when, trigger, ties: [name], source, droppable,
-//                status: 'pending' | 'done' | 'skipped', note }
+//                status: 'pending' | 'done' | 'skipped', note, meant }
+//                meant: what the director meant a reply to play out of it
+//                (its BEAT line, written before the reply) - a claim the
+//                next CHECK confirms or drops from the chat
 //   queue: [{ id, text, urgency: 'soon' | 'today' | 'whenever', status: 'waiting' |
 //             'planned' | 'done' | 'withdrawn', at, plannedAs: [momentId], doneAt }]
 //   inspirations: [{ id, title, text, motifs: [text], at, error }]
@@ -149,6 +152,7 @@ function normalizeMoment(m, i) {
         droppable: m.droppable !== false,
         status: ['pending', 'done', 'skipped'].includes(m.status) ? m.status : 'pending',
         note: clean(m.note),
+        meant: clean(m.meant),
     };
 }
 
@@ -429,12 +433,16 @@ export function applyCheck(gm, check, { seen = null, player = '', absent = () =>
         if (status === 'done' && m && ((seen && unseenTies(m.ties, seen, player).length) || absent(m).length)) return;
         if (m && m.status === 'pending') {
             m.status = status;
+            m.meant = '';
             if (note) m.note = clean(note);
             if (status === 'done') addChronicle(gm, m.note && !sameBeat(m.note, m.text) ? `${m.text} (${m.note})` : m.text);
         }
     };
     for (const id of check.done ?? []) mark(typeof id === 'object' ? id?.id : id, 'done', typeof id === 'object' ? id?.how : '');
     for (const s of check.skipped ?? []) mark(typeof s === 'object' ? s?.id : s, 'skipped', typeof s === 'object' ? s?.why : '');
+    // A director's claim the check did not call done did not happen (yet):
+    // the moment is plainly still to come.
+    for (const m of gm.day.moments) m.meant = '';
     const start = gm.day.moments.length;
     // Never a moment the plan already has, played out or not, in other words.
     const fresh = (check.add ?? []).filter((m, i, all) => clean(m?.text) && !gm.day.moments.some((x) => sameBeat(x.text, m.text))
@@ -447,8 +455,9 @@ export function applyCheck(gm, check, { seen = null, player = '', absent = () =>
 }
 
 // The director's BEAT lines: [{ id, status: 'done' | 'skipped', note }].
-// seen: the chat and the director's briefing - a moment done there has
-// its people in them (as applyCheck).
+// A day moment called done is only meant (the next CHECK decides); seeds
+// and DUE TODAY happenings are taken as they are.
+// seen: the chat - a happening done there has its people in it.
 // -> true when a beat was skipped (the plan needs a CHECK).
 export function applyBeats(gm, beats, { seen = null, player = '', index = -1, absent = () => [] } = {}) {
     if (!beats?.length) return false;
@@ -473,11 +482,14 @@ export function applyBeats(gm, beats, { seen = null, player = '', index = -1, ab
     for (const b of beats) {
         const m = gm.day.moments.find((x) => x.id === clean(b.id).toLowerCase());
         if (!m || m.status !== 'pending') continue;
-        if (b.status === 'done' && ((seen && unseenTies(m.ties, seen, player).length) || absent(m).length)) continue;
-        m.status = b.status === 'done' ? 'done' : 'skipped';
+        // "done" is written before the reply: what the director means the
+        // reply to play, not what it showed. Rowan was to hand out pills
+        // and alcohol; the reply had one whiskey bottle, and the moment was
+        // ticked off. It is held as meant until a CHECK reads the chat.
+        if (b.status === 'done') { m.meant = clean(b.note) || 'played out'; continue; }
+        m.status = 'skipped';
         m.note = clean(b.note);
-        if (m.status === 'skipped') skipped = true;
-        else addChronicle(gm, m.note && !sameBeat(m.note, m.text) ? `${m.text} (${m.note})` : m.text);
+        skipped = true;
     }
     settleRequests(gm);
     settleAgenda(gm);
@@ -644,7 +656,7 @@ export function planSection(gm, { pace = null, aim = null, story = null, motifs 
     // Moments planned for an earlier beat lead away from this one: none
     // until the day is planned again.
     const coming = planBehindBeat(gm) ? [] : (gm.day?.moments ?? []).filter((m) => m.status === 'pending' && !dueIds.has(m.source)).slice(0, 2);
-    for (const m of coming) lines.push(`- Coming up [${m.id}]: ${m.text}${m.when ? ` (${m.when}${m.trigger ? `; ${m.trigger}` : ''})` : m.trigger ? ` (${m.trigger})` : ''}`);
+    for (const m of coming) lines.push(`- Coming up [${m.id}]: ${m.text}${m.when ? ` (${m.when}${m.trigger ? `; ${m.trigger}` : ''})` : m.trigger ? ` (${m.trigger})` : ''}${m.meant ? ' (an earlier reply was meant to play this out: carry on whatever of it the chat has not shown yet, never play it twice)' : ''}`);
     // Whose agenda plays out off the scene: Assassins Inc gave Enrique, the
     // Syndicate's third in command, an agenda "as Zane's diversion plays out" and the
     // reply had him step out of the shadows at a heist the player had said

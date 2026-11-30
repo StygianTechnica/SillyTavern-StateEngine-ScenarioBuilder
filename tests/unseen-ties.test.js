@@ -52,11 +52,13 @@ describe('a moment done in no chat', () => {
         expect(g.day.moments.find((m) => m.id === 'm1').status).toBe('skipped');
     });
 
-    it('stays pending when the director calls it done, until the chat shows them', () => {
+    it('stays pending when the director calls it done: only a CHECK that sees them settles it', () => {
         const g = gm();
-        applyBeats(g, [{ id: 'm1', status: 'done', note: '' }], { seen: chat, player: 'Cyril' });
-        expect(g.day.moments.find((m) => m.id === 'm1').status).toBe('pending');
         applyBeats(g, [{ id: 'm1', status: 'done', note: '' }], { seen: [...chat, 'Adam strides into the gym, scowling at Galice.'], player: 'Cyril' });
+        expect(g.day.moments.find((m) => m.id === 'm1').status).toBe('pending');
+        applyCheck(g, { done: [{ id: 'm1' }] }, { seen: chat, player: 'Cyril' });
+        expect(g.day.moments.find((m) => m.id === 'm1').status).toBe('pending');
+        applyCheck(g, { done: [{ id: 'm1' }] }, { seen: [...chat, 'Adam strides into the gym, scowling at Galice.'], player: 'Cyril' });
         expect(g.day.moments.find((m) => m.id === 'm1').status).toBe('done');
     });
 
