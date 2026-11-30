@@ -608,9 +608,16 @@ Done: the Worlds tab (src/worlds/, src/ui/worlds-tab.js).
   is now" any time. Kept as files in user/files; download, rename, delete.
 - [x] Start over: a new playthrough (a State Engine setting copied with
   importSetting - new ids, references kept) and a new chat on it. The old
-  playthrough is untouched. A world played before it had a starting point
-  can start over without the entries the story or director added (edits to
-  the user's own entries cannot be told apart, so they stay).
+  playthrough is untouched.
+- [x] Start over with your catalog (the main button; src/worlds/base.js):
+  each world keeps a BASE CATALOG - every entry the user made, imported,
+  confirmed (Review: promote, or Done on "New from the story") or edited,
+  as they last left it. A user edit takes only the fields edited; story
+  writes (director, world passes, lore sync, State Engine's prompted
+  updates) and auto-enrichment of story entries never reach it. Seeded the
+  first time a world is open (minus story/director entries - a world
+  played before this cannot tell the story's past edits to the user's own
+  entries apart). Starting points stay for "the world exactly as it was".
 - [x] Delete a playthrough: type its name; optionally save the story first,
   have Archivist forget its chats (forgetChat), delete the solo chat files.
   The playthrough open now cannot be deleted.

@@ -43,7 +43,11 @@ export function updateSettingDoc(settingId, mutate) {
 // Forgets a setting's document (the setting itself was deleted).
 export function deleteSettingDoc(settingId) {
     const settings = getSettings();
-    if (!settings.library[settingId]) return false;
+    delete settings.baseCatalog?.[settingId];
+    if (!settings.library[settingId]) {
+        saveSettings();
+        return false;
+    }
     delete settings.library[settingId];
     saveSettings();
     emit(settingId);
@@ -62,6 +66,42 @@ export function pruneSettingDocs(existingIds) {
             removed++;
         }
     }
+    for (const id of Object.keys(settings.baseCatalog ?? {})) {
+        if (!keep.has(id)) {
+            delete settings.baseCatalog[id];
+            removed++;
+        }
+    }
     if (removed) saveSettings();
     return removed;
+}
+
+// ---- the base catalog (src/worlds/base.js): each world's entries as the
+// user last left them - { ready, records: { [id]: { type, record } } }.
+
+const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+function normalizeBase(raw) {
+    const records = {};
+    for (const [id, r] of Object.entries(isObject(raw?.records) ? raw.records : {})) {
+        if (isObject(r) && typeof r.type === 'string' && r.type && isObject(r.record)) records[id] = { type: r.type, record: r.record };
+    }
+    return { ready: raw?.ready === true, records };
+}
+
+// A copy of the world's base catalog (an empty, not-ready one when it has none).
+export function getBaseCatalog(settingId) {
+    return structuredClone(normalizeBase(getSettings().baseCatalog?.[settingId]));
+}
+
+// Runs `mutate(base)` on the world's base catalog and saves it.
+export function updateBaseCatalog(settingId, mutate) {
+    if (!settingId) throw new Error('no setting');
+    const settings = getSettings();
+    settings.baseCatalog ??= {};
+    const base = normalizeBase(settings.baseCatalog[settingId]);
+    mutate(base);
+    settings.baseCatalog[settingId] = normalizeBase(base);
+    saveSettings();
+    return structuredClone(settings.baseCatalog[settingId]);
 }

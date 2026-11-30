@@ -156,6 +156,9 @@ const DEFAULTS = {
     // Starting points and playthroughs (src/worlds/model.js); the starting
     // points themselves are files in the user's data folder.
     worlds: { startingPoints: {}, playthroughs: {} },
+    // { [settingId]: { ready, records } } - each world's base catalog, what
+    // Start Over copies (src/worlds/base.js, src/store/setting-store.js).
+    baseCatalog: {},
 };
 
 // Returns the live settings object, creating it (and filling in any

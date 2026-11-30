@@ -179,7 +179,7 @@ async function enrichOne(job) {
         // The old Region text, once in the description, is not kept twice.
         if (seed && oldRegion && patch.description && String(now.region ?? '').trim() === oldRegion && getEntryMeta(settingId, job.objectId).generated.includes('region')) patch.region = '';
         if (Object.keys(patch).length) {
-            if (!await updateEntry(chatId, settingId, job.objectId, patch)) throw new Error('State Engine refused the change');
+            if (!await updateEntry(chatId, settingId, job.objectId, patch, { by: 'enrich' })) throw new Error('State Engine refused the change');
             const generated = getEntryMeta(settingId, job.objectId).generated;
             setEntryMeta(settingId, job.objectId, { generated: [...new Set([...generated, ...Object.keys(patch)])] });
             // Kept so it can be put back (src/generate/revert.js).

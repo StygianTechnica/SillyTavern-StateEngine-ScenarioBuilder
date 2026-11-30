@@ -16,6 +16,7 @@ import { placeOverview } from './world-options.js';
 import { normalizeKnowledgeItem, authoredKnowledge, storyKnowledge } from './knowledge.js';
 import { mergeSettingDoc, mergeChatDoc, aliasesToAdd } from './merge.js';
 import { listChatKeys, getChatDoc, updateChatDoc } from '../store/chat-store.js';
+import { baseAfterCreate, baseAfterEdit, adoptIntoBase, dropFromBase } from '../worlds/base.js';
 
 // ---- types
 
@@ -129,15 +130,31 @@ export async function createEntry(chatId, settingId, typeId, data, meta = null) 
     if (created && meta) setEntryMeta(settingId, created.id, meta);
     // Made here, so intake (src/library/intake.js) never "takes it in" again.
     if (created && type.scope === 'world') updateSettingDoc(settingId, (doc) => { doc.tracked = [...doc.tracked, created.id]; });
+    // The user's own (by hand, import) joins the base catalog Start Over
+    // copies; what the story or the director made does not.
+    if (created && type.scope === 'world' && !STORY_ORIGINS.has(meta?.origin)) await baseAfterCreate(settingId, created.id);
     return created;
 }
 
-// Edits an entry's object fields through State Engine.
-export async function updateEntry(chatId, settingId, id, patch) {
+const STORY_ORIGINS = new Set(['story', 'director']);
+
+// Edits an entry's object fields through State Engine. `by`: 'user' (the
+// default - the edited fields reach the base catalog, and an entry not in it
+// yet joins it), 'enrich' (generated detail: reaches the base only for an
+// entry already in it) or 'story' (never reaches it).
+export async function updateEntry(chatId, settingId, id, patch, { by = 'user' } = {}) {
     const obj = await se.getObject(chatId, id);
     if (!obj) return null;
-    const options = obj.scope === 'setting' ? { settingId: obj.settingId ?? settingId } : {};
-    return se.updateObject(chatId, id, patch, options);
+    const owner = obj.settingId ?? settingId;
+    const options = obj.scope === 'setting' ? { settingId: owner } : {};
+    const updated = await se.updateObject(chatId, id, patch, options);
+    if (updated && by !== 'story' && owner) await baseAfterEdit(owner, id, Object.keys(patch ?? {}), { adopt: by === 'user' });
+    return updated;
+}
+
+// An entry the user confirmed or kept joins the base catalog whole.
+export function keepInBase(settingId, id) {
+    return adoptIntoBase(settingId, id);
 }
 
 // Merges `patch` into an entry's Scenario Builder metadata. A parent change
@@ -208,11 +225,13 @@ export async function findReferrers(chatId, settingId, id, canonical = null) {
 // variable and reference), then repairs Scenario Builder's metadata: its
 // children move up a level instead of being orphaned (SB-140), and it
 // leaves every group.
-export async function deleteEntry(chatId, settingId, id) {
+export async function deleteEntry(chatId, settingId, id, { by = 'user' } = {}) {
     const obj = await se.getObject(chatId, id);
     const options = obj?.scope === 'setting' ? { settingId: obj.settingId ?? settingId } : {};
     const ok = await se.deleteObject(chatId, id, options);
     if (!ok) return false;
+    // Gone from the base catalog too - unless the story removed it.
+    if (by !== 'story') await dropFromBase(obj?.settingId ?? settingId, id);
     const next = parentsAfterDelete(getParents(settingId), id);
     updateSettingDoc(settingId, (doc) => {
         delete doc.entries[id];
@@ -256,6 +275,10 @@ export async function mergeEntries(chatId, settingId, dupId, keepId) {
     }
     let moved = [];
     if (settingId) updateSettingDoc(settingId, (doc) => { moved = mergeSettingDoc(doc, dupId, keepId); });
+    if (settingId) {
+        await dropFromBase(settingId, dupId);
+        await adoptIntoBase(settingId, keepId);
+    }
     for (const chatKey of listChatKeys()) {
         const doc = getChatDoc(chatKey);
         if (doc.settingId && settingId && doc.settingId !== settingId) continue;

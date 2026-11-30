@@ -205,7 +205,7 @@ export async function runQuestSync(chatId, chatKey, settingId, { scan = false } 
         const fresh = seen ? quests.filter((q) => !seen.includes(q.id) && !Object.values(links).includes(q.id) && !getEntryMeta(settingId, q.id).origin) : [];
         // A quest the story starts again under a rejected name is removed.
         for (const q of fresh.filter((x) => rejectedName(x.name) || rejectedLike({ title: x.name, text: x.description }, rejectedQuests) || notAQuest({ title: x.name, text: x.description, goal: (x.objectives ?? [])[0] }))) {
-            await deleteEntry(chatId, settingId, q.id);
+            await deleteEntry(chatId, settingId, q.id, { by: 'story' });
             quests = quests.filter((x) => x.id !== q.id);
         }
         for (const q of fresh.filter((x) => quests.some((y) => y.id === x.id))) {

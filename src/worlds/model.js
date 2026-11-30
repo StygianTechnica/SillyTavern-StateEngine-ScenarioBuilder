@@ -108,6 +108,73 @@ export function withoutStoryAdditions(seExport, doc) {
     return { setting: out, left };
 }
 
+// ---- the base catalog (src/worlds/base.js)
+//
+// What Start Over copies: every entry the user made, imported, confirmed or
+// edited, as they last left it. The story's own changes - what the director,
+// the world passes, Archivist's lore or State Engine's prompted updates
+// write - never reach it. A record: { type, record } (State Engine's export
+// record of the object).
+
+// Every record of an export: { [id]: { type, record } }.
+export function recordsOf(seExport) {
+    const out = {};
+    for (const [type, records] of Object.entries(seExport?.objects ?? {})) {
+        for (const [id, record] of Object.entries(records ?? {})) out[id] = { type, record: structuredClone(record) };
+    }
+    return out;
+}
+
+// A world's first base catalog: what it holds now, without what the story
+// or the director added (a world played before it had one cannot tell the
+// story's edits to the user's own entries apart).
+export function seedBaseRecords(seExport, doc) {
+    return recordsOf(withoutStoryAdditions(seExport, doc).setting);
+}
+
+// A base record after the user edited `keys` of the entry: only those
+// fields are taken from the live record (a runtime field's starting value
+// too); everything else stays as the base had it.
+export function withEditedFields(baseRecord, liveRecord, keys) {
+    const out = structuredClone(baseRecord);
+    for (const key of keys) {
+        if (Object.hasOwn(liveRecord, key)) out[key] = structuredClone(liveRecord[key]);
+        if (isObject(liveRecord.startValues) && Object.hasOwn(liveRecord.startValues, key)) {
+            out.startValues = { ...(isObject(out.startValues) ? out.startValues : {}), [key]: structuredClone(liveRecord.startValues[key]) };
+        }
+    }
+    return out;
+}
+
+// The world as its base catalog has it: the export (fields, calendar...)
+// with the base's records for objects, and the library document trimmed to
+// them. -> { setting, library, kept, left } (left: entries in the world now
+// that stay behind).
+export function worldFromBase(seExport, doc, records) {
+    const setting = structuredClone(seExport);
+    const live = new Set(Object.values(seExport?.objects ?? {}).flatMap((r) => Object.keys(r ?? {})));
+    for (const type of Object.keys(setting.objects ?? {})) setting.objects[type] = {};
+    const kept = new Set();
+    for (const [id, { type, record }] of Object.entries(records ?? {})) {
+        if (!setting.objects[type]) continue;
+        setting.objects[type][id] = { ...structuredClone(record), related_memory_ids: [] };
+        kept.add(id);
+    }
+    const library = structuredClone(isObject(doc) ? doc : {});
+    const has = (id) => kept.has(id);
+    if (isObject(library.entries)) library.entries = Object.fromEntries(Object.entries(library.entries).filter(([id]) => has(id)));
+    if (Array.isArray(library.relations)) library.relations = library.relations.filter((r) => has(r?.from) && has(r?.to));
+    if (Array.isArray(library.tracked)) library.tracked = library.tracked.filter(has);
+    if (Array.isArray(library.groups)) library.groups = library.groups.map((g) => ({ ...g, entryIds: (g.entryIds ?? []).filter(has) }));
+    if (Array.isArray(library.routes)) library.routes = library.routes.filter((r) => has(r?.from) && has(r?.to));
+    for (const key of ['positions', 'map']) {
+        if (isObject(library.graph?.[key])) library.graph[key] = Object.fromEntries(Object.entries(library.graph[key]).filter(([id]) => has(id)));
+    }
+    if (library.playerId && !has(library.playerId)) library.playerId = '';
+    const left = [...live].filter((id) => !kept.has(id)).length;
+    return { setting, library, kept: kept.size, left };
+}
+
 // ---- starting points and playthroughs
 
 export function emptyWorlds() {

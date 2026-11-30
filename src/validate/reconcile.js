@@ -25,7 +25,7 @@ import { placeNameFrom, samePlaceName } from '../director/prompt.js';
 import { PRESET_NAME, OBSERVED_NAMES } from '../preset/blueprint.js';
 import { withStateEngineCast, SE_CAST, withStateEngineCreatures, SE_CREATURES } from './drift.js';
 import { getPresetStatus } from '../preset/scenario-preset.js';
-import { getBoundSettingId, getParents, setParent, getLocationPathNames, deleteEntry, playerIdOf, listEntries } from '../library/library.js';
+import { getBoundSettingId, getParents, setParent, getLocationPathNames, deleteEntry, playerIdOf, listEntries, keepInBase } from '../library/library.js';
 import { setCanonical } from '../state/canonical.js';
 import { beatsOf, undoBeatsFrom, unplantSeedsFrom, activeBeat } from '../planner/model.js';
 import { heldBySheet } from '../guidance/spoken.js';
@@ -543,10 +543,10 @@ export async function promoteCandidate(chatId, chatKey, candidateId, { parentId 
     if (!candidate) return false;
     const confirmed = await confirmObject(chatId, candidate.objectId);
     if (!confirmed) return false;
-    if (parentId && candidate.type === 'location') {
-        const settingId = await getBoundSettingId(chatId);
-        if (settingId) setParent(settingId, candidate.objectId, parentId);
-    }
+    const settingId = await getBoundSettingId(chatId);
+    if (parentId && candidate.type === 'location' && settingId) setParent(settingId, candidate.objectId, parentId);
+    // Confirmed by the user: it is part of the catalog Start Over copies.
+    if (settingId) await keepInBase(settingId, candidate.objectId);
     setCanonical(chatKey, canonicalPatchFor(doc, candidate, candidate.objectId), {
         source: 'review', note: `Added to the library: ${candidate.name}`, sourceMessage: candidate.source, chatId,
         alsoMutate: (d) => dropCandidate(d, candidateId, 'promoted'),
@@ -588,9 +588,13 @@ export async function rejectCandidate(chatId, chatKey, candidateId) {
     return true;
 }
 
-// Takes an adopted entry off the "New from the story" list.
+// Takes an adopted entry off the "New from the story" list - the user kept
+// it, so it joins the catalog Start Over copies.
 export function dismissAdopted(chatKey, adoptedId) {
-    updateChatDoc(chatKey, (d) => { d.adopted = d.adopted.filter((a) => a.id !== adoptedId); });
+    const doc = getChatDoc(chatKey);
+    const a = doc.adopted.find((x) => x.id === adoptedId);
+    updateChatDoc(chatKey, (d) => { d.adopted = d.adopted.filter((x) => x.id !== adoptedId); });
+    if (a?.objectId && doc.settingId) void keepInBase(doc.settingId, a.objectId);
 }
 
 // "Reject": deletes an adopted entry from the library,

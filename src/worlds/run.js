@@ -2,9 +2,9 @@
 // the data shapes are src/worlds/model.js).
 //
 //   saveStartingPoint()   the world as it is now, kept as a file
-//   startOver()           a new playthrough: a copy of the world made from a
-//                         starting point (or the world without what the story
-//                         added), and a new chat on it
+//   startOver()           a new playthrough: a copy of the world made from
+//                         its base catalog (src/worlds/base.js) or a starting
+//                         point, and a new chat on it
 //   deletePlaythrough()   a playthrough gone: its world copy, Scenario
 //                         Builder's data for it and its chats, and - when
 //                         asked - Archivist's memories and the chat files
@@ -25,8 +25,9 @@ import { getCurrentChatRef, chatKeyFor } from '../store/chat-ref.js';
 import { readJsonFile, writeJsonFile, deleteJsonFile, downloadText, safeFileName } from '../store/files.js';
 import { getPresetStatus } from '../preset/scenario-preset.js';
 import { storyMarkdown } from '../planner/model.js';
+import { ensureBase, baseAll } from './base.js';
 import {
-    buildWorldFile, checkWorldFile, objectCountOf, libraryForCopy, metaForCopiedObjects, withoutStoryAdditions,
+    buildWorldFile, checkWorldFile, objectCountOf, libraryForCopy, metaForCopiedObjects, worldFromBase,
     normalizeWorlds, familyOf, familyNameOf, playthroughsOf, startingPointsOf, nextPlaythroughNumber, playthroughName,
     chatsOn, parseChatKey, deletedChatKey, storyNotBegun,
 } from './model.js';
@@ -71,13 +72,36 @@ export async function describeFamily(settingId) {
         ...p,
         chats: chatsOn(chats, p.setting.id).map((chatKey) => ({ chatKey, ...parseChatKey(chatKey) })),
     }));
+    const canCopy = await se.canCopyWorlds();
     return {
         family,
         familyName: familyNameOf(worlds, family, settings),
         playthroughs,
         startingPoints: startingPointsOf(worlds, family),
-        canCopy: await se.canCopyWorlds(),
+        canCopy,
+        base: canCopy ? await baseSummary(settingId) : null,
     };
+}
+
+// The open world's base catalog: { kept, left } - its entries, and the
+// entries in the world now that a start over leaves behind.
+async function baseSummary(settingId) {
+    try {
+        const built = await baseWorld(settingId, '');
+        return built ? { kept: built.kept, left: built.left } : null;
+    } catch (err) {
+        console.warn(LOG_PREFIX, 'could not read the base catalog', err);
+        return null;
+    }
+}
+
+// The world as its base catalog has it, as a world file's data plus counts.
+async function baseWorld(settingId, name) {
+    const base = await ensureBase(settingId);
+    if (!base) return null;
+    const now = await snapshot(settingId, name);
+    const built = worldFromBase(now.setting, now.library, base.records);
+    return { data: { ...now, setting: built.setting, library: built.library }, kept: built.kept, left: built.left };
 }
 
 // ---- starting points
@@ -160,6 +184,7 @@ export async function loadWorldFile(text) {
     }
     checkWorldFile(data);
     const made = await makeWorld(data, data.name);
+    await ensureBase(made.setting.id);
     const id = newId();
     const fileName = `scenario-builder-world-${id}.json`;
     await writeJsonFile(fileName, data);
@@ -186,9 +211,11 @@ async function makeWorld(data, name) {
 // The chat that should be bound to a new playthrough once it opens.
 let pendingBind = null;
 
-// A new playthrough of the open world's family, from a starting point (or,
-// `from: 'clean'`, the open world without what the story added), and a new
-// chat with the same character on it. -> { setting, left? }
+// A new playthrough of the open world's family, from its base catalog
+// (`from: 'base'`: every entry the user made, imported, confirmed or edited,
+// as they last left it - none of the story's additions or changes) or a
+// starting point, and a new chat with the same character on it.
+// -> { setting, left? }
 export async function startOver(settingId, { from }) {
     const worlds = getWorlds();
     const settings = await se.listSettings();
@@ -197,17 +224,20 @@ export async function startOver(settingId, { from }) {
     let data;
     let left = 0;
     let startingPointId = '';
-    if (from === 'clean') {
-        const now = await snapshot(settingId, familyName);
-        const clean = withoutStoryAdditions(now.setting, now.library);
-        data = { ...now, setting: clean.setting };
-        left = clean.left;
+    if (from === 'base') {
+        const built = await baseWorld(settingId, familyName);
+        if (!built) throw new Error('State Engine could not export this world - is it up to date?');
+        ({ data, left } = built);
     } else {
         data = (await readStartingPoint(from)).data;
         startingPointId = from;
     }
     const number = nextPlaythroughNumber(worlds, family);
     const made = await makeWorld(data, playthroughName(familyName, number));
+    // Copied from the base: all of it is the user's. From a starting point:
+    // seeded as any world is, without what the story had added.
+    if (from === 'base') await baseAll(made.setting.id);
+    else await ensureBase(made.setting.id);
     updateWorlds((w) => {
         w.playthroughs[made.setting.id] = { family, familyName, number, startingPointId, createdAt: new Date().toISOString() };
     });
@@ -252,6 +282,11 @@ export async function followChatChange() {
     try {
         await bindPending();
         await saveOriginalIfFirstUse();
+        // A world's base catalog is kept from the first time it is open, so
+        // the story's changes from then on never reach it.
+        const ref = getCurrentChatRef();
+        const settingId = ref ? await se.getChatSetting(ref.chatId) : null;
+        if (settingId) await ensureBase(settingId);
     } catch (err) {
         console.warn(LOG_PREFIX, 'could not follow the chat into its playthrough', err);
     }

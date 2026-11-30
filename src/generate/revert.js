@@ -76,7 +76,7 @@ export async function revertEnrichment(chatId, settingId, objectId, recordId, ke
         const { patch } = revertPlan(record, current, keys);
         const reverted = Object.keys(patch);
         if (!reverted.length) return { reverted: [] };
-        if (!await updateEntry(chatId, settingId, objectId, patch)) return null;
+        if (!await updateEntry(chatId, settingId, objectId, patch, { by: 'enrich' })) return null;
         setEntryMeta(settingId, objectId, {
             enrichments: records.map((r) => (r.id === recordId ? { ...r, reverted: [...new Set([...r.reverted, ...reverted])] } : r)),
             // Put back, so no longer generated - unless another enrichment

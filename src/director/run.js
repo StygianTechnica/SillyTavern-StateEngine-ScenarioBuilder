@@ -240,7 +240,7 @@ export async function createNeeded(chatId, chatKey, settingId, created, location
             const obj = await createEntry(chatId, settingId, item.kind, data, { origin: 'director', ...(item.provisional ? { provisional: true } : {}), ...(kin?.ids.length ? { lineage: { ids: kin.ids, note: '' } } : {}) });
             if (!obj) continue;
             // A nickname the story gave ("Ice") stays findable.
-            if (item.aliases?.length) await updateEntry(chatId, settingId, obj.id, { aliases: item.aliases }).catch((err) => console.warn(LOG_PREFIX, `could not keep ${item.name}'s other names`, err));
+            if (item.aliases?.length) await updateEntry(chatId, settingId, obj.id, { aliases: item.aliases }, { by: 'story' }).catch((err) => console.warn(LOG_PREFIX, `could not keep ${item.name}'s other names`, err));
             // "An Iron Hand enforcer": one of its people, as the briefing says.
             if (item.kind === 'character') {
                 factions ??= await listEntries(chatId, settingId, 'faction').catch(() => []);
@@ -310,7 +310,7 @@ async function renameNamed(chatId, chatKey, settingId, renames, characters, rece
     const plan = renamePlan(renames, characters, (id) => getEntryMeta(settingId, id).provisional === true, recentText);
     for (const r of plan) {
         try {
-            if (!await updateEntry(chatId, settingId, r.id, { name: r.to, aliases: r.aliases })) continue;
+            if (!await updateEntry(chatId, settingId, r.id, { name: r.to, aliases: r.aliases }, { by: 'story' })) continue;
             setEntryMeta(settingId, r.id, { provisional: false });
             console.info(LOG_PREFIX, `${r.from} is named: ${r.to}`);
         } catch (err) {

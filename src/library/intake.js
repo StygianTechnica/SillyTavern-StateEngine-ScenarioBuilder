@@ -69,7 +69,7 @@ async function dropPeopleAsCreatures(chatId, settingId, creatures, characters) {
     for (const c of creatures) {
         const person = personNamed(c.name, characters);
         if (!person) continue;
-        if (await deleteEntry(chatId, settingId, c.id).catch(() => false)) {
+        if (await deleteEntry(chatId, settingId, c.id, { by: 'story' }).catch(() => false)) {
             gone.push(c.id);
             console.info(LOG_PREFIX, `"${c.name}" is ${person.name}, a character - not taken in as a creature`);
         }

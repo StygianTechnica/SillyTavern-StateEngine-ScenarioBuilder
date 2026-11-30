@@ -41,9 +41,25 @@ export async function renderWorlds() {
             : 'Each playthrough is its own copy of the world: what the story adds or changes in one never reaches another. Start over from a starting point whenever you like - this playthrough stays as it is.'),
         f.canCopy ? null : h('div', { class: 'sb-callout sb-warn' }, icon('fa-triangle-exclamation'),
             h('span', {}, 'This State Engine cannot copy worlds yet. Update State Engine to save starting points and start over.')),
+        startOverCard(f),
         startingPointsCard(f, form),
         playthroughsCard(f, form),
         lorebookCard(f, form));
+}
+
+// ---- starting over with the catalog
+
+function startOverCard(f) {
+    const base = f.base;
+    const counts = base
+        ? `${base.kept} ${base.kept === 1 ? 'entry' : 'entries'} come along${base.left ? `; ${base.left} the story added stay${base.left === 1 ? 's' : ''} in this playthrough` : ''}.`
+        : 'Your catalog could not be read - see the browser console.';
+    return h('div', { class: 'sb-card' },
+        h('div', { class: 'sb-card-title' }, icon('fa-rotate-left'), ' Start over'),
+        h('small', { class: 'sb-hint' }, 'A new playthrough with your catalog: every entry you made, imported, confirmed or edited, as you last left it. What the story added or changed - new people and places, rewritten descriptions, moved roles - stays in this playthrough, and Archivist starts with no memories.'),
+        h('div', { class: 'sb-actions sb-wrap' },
+            button('Start over with your catalog', () => void confirmStartOver(f, 'base', ''), { iconName: 'fa-rotate-left', cls: 'sb-primary', disabled: !f.canCopy || !base }),
+            h('small', { class: 'sb-hint' }, counts)));
 }
 
 // ---- starting points
@@ -67,7 +83,7 @@ function startingPointsCard(f, form) {
         h('b', {}, p.name), p.auto ? h('span', { class: 'sb-chip' }, 'kept before the story began') : null,
         h('small', { class: 'sb-hint' }, `${when(p.savedAt)} · ${p.objectCount} entries`),
         h('span', { class: 'sb-push sb-actions' },
-            button('Start over from here', () => void confirmStartOver(f, p.id, p.name), { iconName: 'fa-rotate-left', cls: 'sb-primary', disabled: !f.canCopy }),
+            button('Start over from here', () => void confirmStartOver(f, p.id, p.name), { iconName: 'fa-rotate-left', disabled: !f.canCopy, title: 'A new playthrough with the world exactly as it was at this point' }),
             button('', () => void attempt(() => downloadStartingPoint(p.id)), { iconName: 'fa-download', title: 'Download it as a world file - to keep, or to load in another SillyTavern' }),
             button('', () => {
                 const name = window.prompt('Rename the starting point', p.name);
@@ -79,11 +95,10 @@ function startingPointsCard(f, form) {
     return h('div', { class: 'sb-card' },
         h('div', { class: 'sb-card-title' }, icon('fa-flag-checkered'), ' Starting points'),
         points.length ? points.map(row) : h('div', { class: 'sb-callout' }, icon('fa-circle-info'),
-            h('span', {}, 'No starting point yet. One called "Original" is kept on its own the first time a world is played from a fresh chat. For a world already played, save one now - or start over with the world minus what the story added.')),
+            h('span', {}, 'No starting point yet. A starting point is the whole world as it stood at one moment - one called "Original" is kept on its own the first time a world is played from a fresh chat.')),
         h('div', { class: 'sb-actions sb-wrap' },
             h('input', { class: 'text_pole', placeholder: 'Name (optional) - e.g. "Before the siege"', value: form.pointName, oninput: (e) => { form.pointName = e.target.value; } }),
-            button('Save the world as it is now', () => void save(), { iconName: 'fa-floppy-disk', disabled: !f.canCopy }),
-            points.length ? null : button('Start over without the story\'s additions', () => void confirmStartOver(f, 'clean', ''), { iconName: 'fa-broom', disabled: !f.canCopy, title: 'A copy of this world without the entries the story or the director added. Changes the story made to your own entries stay.' })),
+            button('Save the world as it is now', () => void save(), { iconName: 'fa-floppy-disk', disabled: !f.canCopy })),
         h('div', { class: 'sb-actions sb-wrap' },
             button('Download this world', () => void attempt(() => downloadWorld(ws.ctx.settingId)), { iconName: 'fa-file-arrow-down', disabled: !f.canCopy, title: 'The world as it is now, as a file' }),
             h('label', { class: 'menu_button menu_button_icon sb-button', title: 'Load a world file as a new world of its own' }, icon('fa-file-arrow-up'), h('span', {}, 'Load a world file'),
@@ -93,8 +108,8 @@ function startingPointsCard(f, form) {
 async function confirmStartOver(f, from, name) {
     const ref = getCurrentChatRef();
     const who = ref?.displayName || 'this character';
-    const what = from === 'clean'
-        ? 'a copy of this world without the entries the story or the director added'
+    const what = from === 'base'
+        ? 'a copy of your catalog, without what the story added or changed'
         : `a copy of the world as it was at "${name}"`;
     const ok = await confirmAction(`Start a new playthrough of ${f.familyName}?
 
@@ -103,7 +118,7 @@ Scenario Builder makes ${what}, and opens a new chat with ${who} on it. This pla
 When State Engine asks how to start the new chat, choose "Same presets" so the scenario is switched on.`);
     if (!ok) return;
     const out = await attempt(() => startOver(ws.ctx.settingId, { from }));
-    if (out?.setting) toast('success', `"${out.setting.name}" has begun${from === 'clean' ? ` - ${out.left} story-made ${out.left === 1 ? 'entry' : 'entries'} left behind` : ''}.`);
+    if (out?.setting) toast('success', `"${out.setting.name}" has begun${from === 'base' && out.left ? ` - ${out.left} story-made ${out.left === 1 ? 'entry' : 'entries'} left behind` : ''}.`);
 }
 
 // ---- playthroughs

@@ -76,7 +76,7 @@ export async function runLoreSync(chatId, chatKey, settingId, { scan = false } =
                 const meta = getEntryMeta(settingId, plan.id).archivist ?? {};
                 const { patch, synced } = loreUpdate(entry, world, meta.syncedText ?? '');
                 if (Object.keys(patch).length) {
-                    await updateEntry(chatId, settingId, plan.id, patch);
+                    await updateEntry(chatId, settingId, plan.id, patch, { by: 'story' });
                     out.updated += 1;
                 }
                 if (synced !== (meta.syncedText ?? '')) setEntryMeta(settingId, plan.id, { archivist: { ...meta, syncedText: synced } });

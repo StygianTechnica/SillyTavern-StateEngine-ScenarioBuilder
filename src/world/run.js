@@ -457,7 +457,7 @@ export async function makePlaceCanon(chatId, chatKey, settingId, placeId) {
         let made = null;
         updateChatDoc(chatKey, (d) => { made = canonizePlace(d.gm.world, placeId, before, { newId: newLocalId }); });
         if (!made) return { ok: false, message: 'Nothing to make part of the setting.' };
-        await updateEntry(chatId, settingId, placeId, { description: made.description });
+        await updateEntry(chatId, settingId, placeId, { description: made.description }, { by: 'story' });
         return { ok: true, message: `${made.record.name || 'The place'} now says so in the setting.` };
     } catch (err) {
         console.warn(LOG_PREFIX, 'could not make the change part of the setting', err);
@@ -500,12 +500,12 @@ export async function makeChangeCanon(chatId, chatKey, settingId, kind, id) {
         if (kind === 'faction') {
             updateChatDoc(chatKey, (d) => { made = canonizeLeadership(d.gm.world, id, base.description ?? '', { newId: newLocalId }); });
             if (!made) return { ok: false, message: 'Nothing to make part of the setting.' };
-            await updateEntry(chatId, settingId, id, { description: made.description });
+            await updateEntry(chatId, settingId, id, { description: made.description }, { by: 'story' });
             return { ok: true, message: `${made.record.name || 'The faction'}'s description now says who leads it.` };
         }
         updateChatDoc(chatKey, (d) => { made = canonizeRole(d.gm.world, id, base.role ?? '', { newId: newLocalId }); });
         if (!made) return { ok: false, message: 'Nothing to make part of the setting.' };
-        await updateEntry(chatId, settingId, id, { role: made.role });
+        await updateEntry(chatId, settingId, id, { role: made.role }, { by: 'story' });
         return { ok: true, message: `${made.record.name || 'Their'} Role is "${made.role}" now.` };
     } catch (err) {
         console.warn(LOG_PREFIX, 'could not make the change part of the setting', err);
@@ -521,10 +521,10 @@ export async function undoPlaceCanon(chatId, chatKey, settingId, recordId) {
         updateChatDoc(chatKey, (d) => { r = uncanonize(d.gm.world, recordId, d.canonical.day); });
         if (!r) return { ok: false, message: 'Nothing to undo.' };
         if (r.kind === 'person') {
-            await updateEntry(chatId, settingId, r.targetId, { role: r.before });
+            await updateEntry(chatId, settingId, r.targetId, { role: r.before }, { by: 'story' });
             return { ok: true, message: `${r.name || 'They'} have their old Role back.` };
         }
-        await updateEntry(chatId, settingId, r.targetId, { description: r.before });
+        await updateEntry(chatId, settingId, r.targetId, { description: r.before }, { by: 'story' });
         return { ok: true, message: `${r.name || 'The place'} has its old description back.` };
     } catch (err) {
         console.warn(LOG_PREFIX, 'could not undo the change to the setting', err);
