@@ -579,7 +579,7 @@ export function buildNow(input) {
     if (nextThing) orders.push(nextThing);
     if (named) orders.push(named);
     if (settled.length) orders.push(`Settled and done with - no one acts as if it were otherwise, and no one argues it, asks about it or brings it up again unless someone else does: ${settled.map(unstop).join('; ')}.`);
-    return `[Game master's note for this reply, not part of the story: ${orders.join(' ')}${player ? ` Write only the others; never ${clean(player.name)}.` : ''}]`;
+    return `[Game master's note for this reply, not part of the story: ${orders.join(' ')}${player ? ` Write only the others; never ${clean(player.name)}. End on what the others say or do, not on a question about what ${clean(player.name)} will do.` : ''}]`;
 }
 
 export function buildCast(input) {
@@ -673,7 +673,13 @@ function correctionsSection(corrections) {
 // carried through to its result in the reply, never left hanging ("Varyn
 // aims for its joints" and then nothing) - the director's briefing can be
 // vague, and the narrator settles it. Only with a direction to follow.
-export const OUTCOMES = 'Carry every action of the other characters and creatures through to its result in this reply: a blow lands or misses, and what it does; an opponent hits back, presses or gives ground. Never leave an attack hanging. Only what the player character does is left to the player.';
+// It also says how the reply ends: in the story, never with a closing
+// paragraph asking what the player character will do ("Now it is up to
+// Kian to decide... The choice is his...", the Nameless Reflection chat,
+// every reply) - that paragraph took the place of story, and the old last
+// sentence here ("only what the player character does is left to the
+// player") read to a small model as a cue to hand the turn over aloud.
+export const OUTCOMES = 'Carry every action of the other characters and creatures through to its result in this reply: a blow lands or misses, and what it does; an opponent hits back, presses or gives ground. Never leave an attack hanging. What the player character does comes only from the player\'s own posts. End inside the story, on what the others say or do - no closing paragraph that asks, wonders or sums up what the player character will do next, and no "the choice is theirs".';
 const withOutcomes = (part) => (part ? { ...part, full: `${part.full}
 
 ${OUTCOMES}` } : part);

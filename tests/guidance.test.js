@@ -109,6 +109,16 @@ describe('director note in the guidance', () => {
         expect(sections.find((s) => s.key === 'direction').mode).toBe('full');
     });
 
+    // The Nameless Reflection chat: every reply closed on "Now it is up to
+    // Kian Sinclair to decide... The choice is his..." in place of story.
+    it('tells the narrator to end in the story, never on what the player character will do', () => {
+        expect(OUTCOMES).toContain('End inside the story, on what the others say or do');
+        expect(OUTCOMES).toContain('no closing paragraph that asks, wonders or sums up what the player character will do next');
+        expect(OUTCOMES).not.toMatch(/left to the player/);
+        const { text } = buildGuidance({ ...input, director: { summary: 'S.', direction: 'D.' }, budget: 4000 });
+        expect(text).toContain('no "the choice is theirs"');
+    });
+
     it('goes from the general to the immediate', () => {
         const overview = { premise: 'A port city where the old gods are waking.', magic: { presence: 'none' } };
         const { text } = buildGuidance({ ...input, overview, quests: [{ name: 'Recover the ledger' }], director: { summary: 'SUMMARY.', direction: 'DIRECTION.' }, budget: 4000 });

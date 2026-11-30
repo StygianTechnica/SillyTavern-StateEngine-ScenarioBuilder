@@ -153,6 +153,8 @@ describe('the director\'s private section', () => {
         expect(text).toContain('Pace: move on - the talk has run its course');
         expect(text).toContain('Never decide for the player character');
         expect(text).toContain('lead straight into the next one');
+        expect(text).toContain('not with a line asking what they will do');
+        expect(text).not.toContain('the choice theirs');
         expect(text).not.toContain('something calls them away');
         expect(text).toContain('[m1]: An envoy');
         expect(text).toContain('[m2]: Niamh');
