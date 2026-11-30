@@ -9,6 +9,7 @@ import {
     describeFamily, saveStartingPoint, renameStartingPoint, deleteStartingPoint, downloadStartingPoint, downloadWorld,
     loadWorldFile, startOver, deletePlaythrough, openChat, downloadPlaythroughStory, playthroughStoryMarkdown,
 } from '../worlds/run.js';
+import { chatToLeaveTo } from '../worlds/model.js';
 import { makeLorebook } from '../export/run.js';
 import { LOREBOOK_TYPES } from '../export/lorebook.js';
 import { CHAPTER_LABELS } from '../library/library.js';
@@ -136,7 +137,7 @@ function playthroughsCard(f, form) {
                     button('Save story', () => {
                         if (!downloadPlaythroughStory(p.setting.id, p.setting.name)) toast('info', 'No story to save yet - the GM planner writes it as the story goes.');
                     }, { iconName: 'fa-book-bookmark', disabled: !hasStory, title: 'Every chat\'s volume recaps, and the volume under way, as a Markdown file' }),
-                    current || p.setting.isDefault ? null : button('Delete…', () => { form.deleting = deleting ? null : p.setting.id; form.typed = ''; rerender(); }, { iconName: 'fa-trash', cls: 'sb-danger' }))),
+                    p.setting.isDefault ? null : button('Delete…', () => { form.deleting = deleting ? null : p.setting.id; form.typed = ''; rerender(); }, { iconName: 'fa-trash', cls: 'sb-danger' }))),
             p.chats.length
                 ? h('div', { class: 'sb-chips' }, p.chats.map((c) => h('span', { class: 'sb-chip', title: c.kind === 'group' ? 'Group chat' : c.owner },
                     icon(c.kind === 'group' ? 'fa-users' : 'fa-comment'), ` ${c.chatId}`,
@@ -151,8 +152,15 @@ function playthroughsCard(f, form) {
 
 function deletePanel(f, p, form, hasStory) {
     const onlyCopy = f.playthroughs.length === 1 && !f.startingPoints.length;
+    // The open playthrough: the chat moves to another playthrough first.
+    const open = p.setting.id === ws.ctx.settingId;
+    const leaveTo = open ? chatToLeaveTo(f.playthroughs, p.setting.id) : null;
     const run = () => attempt(async () => {
         if (form.saveStory && hasStory) downloadPlaythroughStory(p.setting.id, p.setting.name);
+        if (open) {
+            if (!leaveTo) throw new Error('This is the playthrough open now, and no other playthrough of this world has a chat to go to. Open a chat on another world first.');
+            await openChat(leaveTo.chatKey);
+        }
         const out = await deletePlaythrough(p.setting.id, { forgetMemories: form.forget, deleteChats: form.files });
         form.deleting = null;
         form.typed = '';
@@ -165,6 +173,10 @@ function deletePanel(f, p, form, hasStory) {
         h('div', { class: 'sb-card-title' }, icon('fa-trash'), `Delete "${p.setting.name}"`),
         onlyCopy ? h('div', { class: 'sb-callout sb-warn' }, icon('fa-triangle-exclamation'),
             h('span', {}, 'This is the only copy of this world and it has no starting point. Deleting it deletes the world you built. Save a starting point first if you may want it again.')) : null,
+        open ? h('div', { class: 'sb-callout' }, icon('fa-circle-info'),
+            h('span', {}, leaveTo
+                ? `This is the playthrough open now. Scenario Builder first opens your latest chat in "${leaveTo.name}", then deletes this one.`
+                : 'This is the playthrough open now, and no other playthrough of this world has a chat to go to. Open a chat on another world first, then delete it from there.')) : null,
         h('small', { class: 'sb-hint' }, 'Its world copy and every entry in it, and Scenario Builder\'s scene, clock, deaths, GM plan and review for its chats, are deleted. This cannot be undone.'),
         option('saveStory', 'Save the story so far first', hasStory ? 'downloads it before anything is deleted' : 'there is no story to save yet', !hasStory),
         option('forget', 'Have Archivist forget these chats', window.StateEngineArchivist?.forgetChat ? 'their memories and compiled memory' : 'Archivist is not here, or too old to be asked', !window.StateEngineArchivist?.forgetChat),

@@ -241,6 +241,17 @@ export function chatsOn(chats, settingId) {
     return Object.entries(isObject(chats) ? chats : {}).filter(([, doc]) => doc?.settingId === settingId).map(([key]) => key);
 }
 
+// Where to go before the open playthrough is deleted: the latest chat of
+// another playthrough of the same world - the world it began with first.
+// `playthroughs`: [{ setting: { id }, number, chats: [{ chatKey }] }].
+// -> { chatKey, name } or null.
+export function chatToLeaveTo(playthroughs, settingId) {
+    const others = (playthroughs ?? []).filter((p) => p.setting?.id !== settingId && p.chats?.length)
+        .sort((a, b) => a.number - b.number);
+    const p = others[0];
+    return p ? { chatKey: p.chats[p.chats.length - 1].chatKey, name: p.setting.name ?? '' } : null;
+}
+
 // The story has not begun while nothing has answered the user's first
 // message (a greeting before it is fine). `chat`: SillyTavern's messages.
 export function storyNotBegun(chat) {

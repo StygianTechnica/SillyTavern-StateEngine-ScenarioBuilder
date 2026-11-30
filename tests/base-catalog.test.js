@@ -3,7 +3,7 @@
 // of the story: a world's "Original" was kept when it held 4 places, the
 // catalog grew to 31 entries after, and starting over from "Original" lost
 // all of it.
-import { recordsOf, seedBaseRecords, withEditedFields, worldFromBase } from '../src/worlds/model.js';
+import { recordsOf, seedBaseRecords, withEditedFields, worldFromBase, chatToLeaveTo } from '../src/worlds/model.js';
 
 const seExport = (objects = {}) => ({ format: 'state-engine-setting', version: 1, name: 'Default', fields: { character: [{ name: 'role' }] }, objects });
 
@@ -91,5 +91,22 @@ describe('the world a start over makes', () => {
     it('leaves the world and its document as they were', () => {
         expect(now.objects.character.chr_mine.role).toBe('fugitive');
         expect(doc.relations).toHaveLength(2);
+    });
+});
+
+describe('deleting the playthrough open now', () => {
+    const playthroughs = [
+        { setting: { id: 'set_p2', name: 'Default - Playthrough 2' }, number: 2, chats: [{ chatKey: 'char:a.png:p2-chat' }] },
+        { setting: { id: 'default', name: 'Default' }, number: 1, chats: [{ chatKey: 'char:a.png:old' }, { chatKey: 'char:a.png:latest' }] },
+        { setting: { id: 'set_p3', name: 'Default - Playthrough 3' }, number: 3, chats: [] },
+    ];
+
+    it('goes to the latest chat of another playthrough, the world it began with first', () => {
+        expect(chatToLeaveTo(playthroughs, 'set_p2')).toEqual({ chatKey: 'char:a.png:latest', name: 'Default' });
+        expect(chatToLeaveTo(playthroughs, 'default')).toEqual({ chatKey: 'char:a.png:p2-chat', name: 'Default - Playthrough 2' });
+    });
+
+    it('has nowhere to go when no other playthrough has a chat', () => {
+        expect(chatToLeaveTo([playthroughs[0], playthroughs[2]], 'set_p2')).toBeNull();
     });
 });
